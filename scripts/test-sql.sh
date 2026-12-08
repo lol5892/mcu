@@ -43,3 +43,15 @@ for trophy_pid in "${trophy_pids[@]}";do wait "$trophy_pid";done
 docker "${docker_args[@]}" exec -i our-marvel-sql-test psql -v ON_ERROR_STOP=1 -U postgres -d marvel_test -c "select public.test_assert((select count(*)=2 from public.mv_notifications where route='/legend/couple-double101'),'concurrent scores produce one shared event per recipient');select public.test_assert((select count(*)=1 from public.mv_achievements where achievement_id='couple-double101'),'concurrent writes award shared XP only once');"
 
 bash scripts/test-xp-upgrade.sh
+
+docker "${docker_args[@]}" exec -i our-marvel-sql-test psql -v ON_ERROR_STOP=1 -U postgres -d marvel_test < supabase/tests/route260.sql
+route_pids=()
+for spec in '11111111-1111-4111-8111-111111111111 1' '22222222-2222-4222-8222-222222222222 2';do
+ read -r route_user route_season <<< "$spec"
+ docker "${docker_args[@]}" exec -i our-marvel-sql-test psql -v ON_ERROR_STOP=1 -U postgres -d marvel_test -c "begin;set local role authenticated;select set_config('request.jwt.claim.sub','$route_user',true);select public.mv_route_apply(gen_random_uuid(),'route','shield',jsonb_build_object('later',true,'season',$route_season,'base_later',false,'base_parent',false),0);commit;" > "/tmp/marvel-route-$route_season.log" 2>&1 &
+ route_pids+=("$!")
+done
+for route_pid in "${route_pids[@]}";do wait "$route_pid";done
+docker "${docker_args[@]}" exec -i our-marvel-sql-test psql -v ON_ERROR_STOP=1 -U postgres -d marvel_test -c "select public.test_assert((select version=2 and season_overrides='{\"1\":true,\"2\":true}' from public.mv_route_preferences where project_id='shield'),'concurrent users preserve both season choices');"
+docker "${docker_args[@]}" exec -i our-marvel-sql-test psql -v ON_ERROR_STOP=1 -U postgres -d marvel_test < supabase/migrations/20261208202504_family_route.sql
+docker "${docker_args[@]}" exec -i our-marvel-sql-test psql -v ON_ERROR_STOP=1 -U postgres -d marvel_test -c "select public.test_assert((select version=2 and season_overrides='{\"1\":true,\"2\":true}' from public.mv_route_preferences where project_id='shield'),'reapplying route migration preserves saved preferences');"

@@ -1,3 +1,9 @@
+import {
+  itemDeferred,
+  seasonDeferred,
+  inPersonalRoute,
+  type RouteMap,
+} from "./route-state";
 import raw from "./catalog.json";
 export type Section = "main" | "defenders" | "related" | "animation" | "future";
 export type Season = {
@@ -113,13 +119,14 @@ export function toggleEpisode(p: Project, r: Entry, key: string) {
 }
 export type Filters = {
   query: string;
-  section: Section | "all";
+  section: Section | "all" | "route";
   type: string;
   status: string;
   phase: string;
   sort: string;
   hideWatched?: boolean;
   keepWatchedUnrated?: boolean;
+  hideDeferred?: boolean;
 };
 export type WatchItem = {
   key: string;
@@ -147,14 +154,17 @@ export function selectWatchItems(
   f: Filters,
   now = today(),
   groupSeries = false,
+  routes: RouteMap = {},
 ): WatchItem[] {
   const q = f.query.toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   const items = catalog
     .filter(
       (p) =>
-        (f.section === "all"
-          ? p.section !== "future"
-          : p.section === f.section) &&
+        (f.section === "route"
+          ? inPersonalRoute(p, routes) && p.section !== "future"
+          : f.section === "all"
+            ? p.section !== "future"
+            : p.section === f.section) &&
         (f.type === "all" || f.type === "film-series"
           ? f.type === "all" || p.type !== "special"
           : p.type === f.type) &&
@@ -230,6 +240,7 @@ export function selectWatchItems(
         r = records[p.id],
         done = itemWatched(item, r);
       return (
+        (f.hideDeferred === false || !itemDeferred(item, routes)) &&
         (!q ||
           `${p.title} ${p.original}`
             .toLocaleLowerCase("ru")
@@ -260,8 +271,12 @@ export function selectWatchItems(
     });
 }
 // Kept grouped for existing statistics/tools; the visible release list uses items.
-export function selectProjects(records: Records, f: Filters) {
-  return selectWatchItems(records, f, today(), true).map(
+export function selectProjects(
+  records: Records,
+  f: Filters,
+  routes: RouteMap = {},
+) {
+  return selectWatchItems(records, f, today(), true, routes).map(
     (item) => item.project,
   );
 }
@@ -340,24 +355,86 @@ export function nextRecommendation(
   records: Records,
   f: Filters,
   now = today(),
+  routes: RouteMap = {},
 ): { project: Project; season?: number } | undefined {
-  for (const item of selectWatchItems(records, f, now)) {
+  for (const item of selectWatchItems(records, f, now, false, routes)) {
     const project = item.project,
       r = records[project.id];
-    if (project.section === "future" || itemWatched(item, r)) continue;
+    if (
+      project.section === "future" ||
+      itemWatched(item, r) ||
+      itemDeferred(item, routes)
+    )
+      continue;
     if (project.type !== "series") return { project };
     const seasons = item.season
       ? [item.season]
       : [...project.seasons].sort(
           (a, b) => a.date.localeCompare(b.date) || a.number - b.number,
         );
-    const season = seasons.find((s) =>
-      Array.from({ length: s.episodes }, (_, i) => i + 1).some(
-        (e) =>
-          available(project, s, e, now) &&
-          !r?.episodes.includes(episodeKey(s.number, e)),
-      ),
+    const season = seasons.find(
+      (s) =>
+        !seasonDeferred(routes[project.id], s.number) &&
+        Array.from({ length: s.episodes }, (_, i) => i + 1).some(
+          (e) =>
+            available(project, s, e, now) &&
+            !r?.episodes.includes(episodeKey(s.number, e)),
+        ),
     );
     if (season) return { project, season: season.number };
   }
+}
+
+// Canonical route units never depend on display filters: films/specials and seasons.
+export function allRouteItems(): WatchItem[] {
+  const items = catalog.flatMap<WatchItem>((project) =>
+    project.type === "series"
+      ? project.seasons.map((season) => ({
+          key: `${project.id}:season:${season.number}`,
+          project,
+          season,
+          date: season.date,
+          position: 0,
+        }))
+      : [{ key: project.id, project, date: project.date, position: 0 }],
+  );
+  return items
+    .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
+    .map((item, i) => ({ ...item, position: i + 1 }));
+}
+export function deferredItems(routes: RouteMap) {
+  return allRouteItems().filter((item) => itemDeferred(item, routes));
+}
+export function personalRouteStats(
+  records: Records,
+  routes: RouteMap,
+  now = today(),
+) {
+  const scope = selectWatchItems(
+    records,
+    {
+      query: "",
+      section: "route",
+      type: "all",
+      status: "all",
+      phase: "all",
+      sort: "release",
+      hideWatched: false,
+      hideDeferred: false,
+    },
+    now,
+    false,
+    routes,
+  );
+  const active = scope.filter((item) => !itemDeferred(item, routes));
+  const done = active.filter((item) =>
+    itemWatched(item, records[item.project.id]),
+  ).length;
+  return {
+    total: active.length,
+    done,
+    left: active.length - done,
+    deferred: deferredItems(routes).length,
+    percent: active.length ? Math.round((done / active.length) * 100) : 0,
+  };
 }

@@ -1,5 +1,6 @@
 // Browser contract fixture only. This is not a Supabase Auth/Realtime service.
 // Real PostgreSQL authorization is tested separately in supabase/tests/security.sql.
+import { emptyRoute, patchRoute, routePatchSatisfied } from "../../src/route-state";
 import type { BrowserContext, Route } from "@playwright/test";
 const anton = "11111111-1111-4111-8111-111111111111",
   tanya = "22222222-2222-4222-8222-222222222222",
@@ -28,6 +29,7 @@ export function fixture(recoverInvitation = false, watchConfirmation = false) {
     ]),
   );
   const tables: Record<string, any[]> = {
+    mv_route_preferences: [],
     mv_impressions: [],
     mv_families: [{ id: family, watch_confirmation: watchConfirmation }],
     mv_watch_requests: [],
@@ -306,6 +308,27 @@ export function fixture(recoverInvitation = false, watchConfirmation = false) {
             created_at: new Date().toISOString(),
           });
           return send(object_path);
+        }
+        if (name === "mv_route_apply") {
+          if (receipts.has(body.p_id)) return send(receipts.get(body.p_id));
+          const gateIndex = applyGates.findIndex((g) => g.kind === "route");
+          if (gateIndex >= 0) {
+            const [gate] = applyGates.splice(gateIndex, 1);
+            gate.entered(); await gate.wait;
+          }
+          const rows = tables.mv_route_preferences;
+          const previous = rows.find((r) => r.project_id === body.p_target) || emptyRoute(body.p_target);
+          const p = body.p_payload;
+          if (!routePatchSatisfied(previous, p)) {
+            const merge = typeof p.included === "boolean"
+              ? p.base_included === previous.main_included
+              : p.season > 0 && p.base_parent === previous.postponed && p.base_later === (previous.season_overrides[p.season] ?? previous.postponed);
+            if (previous.version !== body.p_expected && !merge)
+              return send({code:"40001",message:"VERSION_CONFLICT"}, 409);
+            const next = {...patchRoute(previous,p), family_id: family, version: previous.version+1, updated_by:id,updated_at:new Date().toISOString()};
+            tables.mv_route_preferences = [...rows.filter((r)=>r.project_id !== body.p_target),next];
+          }
+          receipts.set(body.p_id, {}); return send({});
         }
         if (name === "mv_apply") {
           if (receipts.has(body.p_id)) return send(receipts.get(body.p_id));

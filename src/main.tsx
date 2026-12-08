@@ -1,3 +1,4 @@
+import { RouteProvider } from "./route/RouteProvider";
 import { AfterCreditsProvider } from "./family/AfterCredits";
 import { LegendProvider } from "./legend/Legend";
 import React from "react";
@@ -9,6 +10,7 @@ import "./design25.css";
 import "./legend/trophies.css";
 import "./legend/system252.css";
 import "./catalog254.css";
+import "./route/route.css";
 import { FamilyProvider } from "./family/FamilyProvider";
 import { AuthBoundary } from "./family/AuthBoundary";
 import { WelcomeGate } from "./family/Welcome";
@@ -22,7 +24,9 @@ createRoot(document.getElementById("root")!).render(
         <WelcomeGate>
           <AfterCreditsProvider>
             <LegendProvider>
-              <App />
+              <RouteProvider>
+                <App />
+              </RouteProvider>
             </LegendProvider>
           </AfterCreditsProvider>
         </WelcomeGate>

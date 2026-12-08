@@ -1,0 +1,242 @@
+.later-button {
+  position: absolute;
+  z-index: 3;
+  top: 62px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff36;
+  border-radius: 50%;
+  background: #0b1120e8;
+  color: #e5e9f2;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.later-button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.later-button.is-later,
+.season-later.is-later {
+  color: #e8c77d;
+  border-color: #e8c77d99;
+  background: #3c2b19eb;
+}
+.later-badge {
+  display: block;
+  color: #e8c77d !important;
+  font-size: 11px;
+  margin: 5px 0;
+}
+.route-filter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.route-filter-tools button,
+.route-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #ffffff1a;
+  border-radius: 10px;
+  font-size: 12px;
+  background: #111a2a;
+}
+.route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.route-project-tools {
+  border-block: 1px solid #ffffff12;
+  padding: 18px 0;
+  margin: 20px 0;
+}
+.detail .season-tools {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.season-later {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.route-sync-state {
+  color: #aab5ca;
+  display: block;
+  margin-bottom: 8px;
+}
+.current-route {
+  border: 1px solid #ffffff15;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 16px 0 22px;
+  background: #101827;
+}
+.current-route > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.current-route b {
+  color: #e8c77d;
+}
+.current-route progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #e8c77d;
+  margin: 12px 0;
+}
+.current-route-counts {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #c2cbdd;
+}
+.current-route > small {
+  display: block;
+  color: #8995ae;
+  font-size: 10px;
+  margin-top: 8px;
+  line-height: 1.6;
+}
+.route-toast {
+  position: fixed;
+  z-index: 100;
+  bottom: calc(var(--safe-bottom, 0px) + 80px);
+  left: 12px;
+  right: 12px;
+  max-width: 510px;
+  margin: auto;
+  padding: 12px;
+  border: 1px solid #e8c77d66;
+  border-radius: 12px;
+  background: #161d2ff5;
+  box-shadow: 0 6px 24px #0008;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.route-toast > svg {
+  color: #e8c77d;
+}
+.route-toast > div {
+  flex: 1;
+  min-width: 0;
+}
+.route-toast small {
+  display: block;
+  font-size: 10px;
+  color: #aab5ca;
+  margin-top: 3px;
+}
+.route-toast button {
+  min-width: 44px;
+  min-height: 44px;
+  color: #e8c77d;
+}
+.route-toast .form-message {
+  margin: 4px 0;
+}
+.route-manager .family-sheet {
+  max-width: 650px;
+}
+.route-manager .family-sheet header h2 {
+  padding-right: 10px;
+}
+.route-manager-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.route-manager-item {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #ffffff15;
+  border-radius: 12px;
+}
+.route-item-cover {
+  padding: 0;
+  align-self: start;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.route-item-cover img {
+  aspect-ratio: 2/3;
+  width: 66px;
+  object-fit: cover;
+}
+.route-manager-item strong {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-size: 14px;
+}
+.route-manager-item small {
+  display: block;
+  color: #aab5ca;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.route-manager-item > div > button {
+  display: block;
+  min-height: 44px;
+  color: #e8c77d;
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 0;
+}
+.route-manager .text-input {
+  width: 100%;
+  font-size: 16px;
+  min-height: 44px;
+}
+.catalog-scope .section-pills {
+  flex-wrap: wrap;
+}
+
+.route-progress-summary {
+  margin: 12px 0;
+  color: #aab5ca;
+  font-size: 12px;
+}
+.route-progress-summary > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.route-manager header > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  line-height: 1;
+}
+.route-manager header > button svg {
+  display: block;
+  width: 23px;
+  height: 23px;
+}

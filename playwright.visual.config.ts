@@ -7,6 +7,7 @@ export default defineConfig({
     : [
         "polish.spec.ts",
         "catalog254.spec.ts",
+        "route260.spec.ts",
         "trophies.spec.ts",
         "system252.spec.ts",
         "xp253.spec.ts",

@@ -1,3 +1,4 @@
+import type { RoutePreference } from "../route-state";
 export type Role = "anton" | "tanya";
 export type Member = {
   family_id: string;
@@ -185,6 +186,7 @@ export type WatchRequest = {
   version: number;
 };
 export type Snapshot = {
+  routePreferences: RoutePreference[];
   family: { id: string; watch_confirmation: boolean } | null;
   watchRequests: WatchRequest[];
   members: Member[];
@@ -221,6 +223,7 @@ export type Operation = {
   error?: string;
 };
 export const blankSnapshot = (): Snapshot => ({
+  routePreferences: [],
   family: null,
   watchRequests: [],
   members: [],

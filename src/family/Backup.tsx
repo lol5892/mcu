@@ -55,9 +55,13 @@ export function FamilyBackupPanel() {
     [confirmText, setConfirmText] = useState("");
   async function exportAll() {
     await a.run(async () => {
-      const data = await f.rpc("mv_export");
+      const data = await f.rpc<Record<string, unknown>>("mv_export");
       downloadJSON(
-        data,
+        {
+          ...data,
+          routePreferences: f.snapshot.routePreferences,
+          routePending: f.operations.filter((op) => op.kind === "route"),
+        },
         "our-marvel-family-" + new Date().toISOString().slice(0, 10) + ".json",
       );
       a.setFeedback(

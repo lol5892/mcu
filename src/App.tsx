@@ -1,3 +1,15 @@
+import {
+  RouteFilterTools,
+  RouteManager,
+  RouteToast,
+  LaterButton,
+  LaterBadge,
+  CurrentRouteProgress,
+  RouteProjectControls,
+  SeasonRouteButton,
+} from "./route/RouteControls";
+import { useRoutes } from "./route/RouteProvider";
+import { itemDeferred, seasonDeferred } from "./route-state";
 import { Impressions } from "./family/AfterCredits";
 import { Legend, LegendHomePreview } from "./legend/Legend";
 import { Trophy } from "lucide-react";
@@ -137,6 +149,7 @@ function Bar({ value }: { value: number }) {
 }
 export default function App() {
   const family = useFamily();
+  const route = useRoutes();
   const cloudActive = Boolean(
     family.user && family.familyId && !family.localMode,
   );
@@ -159,6 +172,9 @@ export default function App() {
   function filter(patch: Partial<Filters>) {
     setFilters((current) => updateFilters(current, patch));
   }
+  const [routeManager, setRouteManager] = useState<"later" | "all" | null>(
+    null,
+  );
   const [savedMode, setSavedMode] = useState("favorites"),
     [pendingImport, setPendingImport] = useState<Records | null>(null),
     [reset, setReset] = useState(false),
@@ -296,12 +312,12 @@ export default function App() {
   }
   const allStats = stats(records);
   const list = useMemo(
-    () => selectWatchItems(records, filters),
-    [records, filters],
+    () => selectWatchItems(records, filters, today(), false, route.routes),
+    [records, filters, route.routes],
   );
   const recommendation = useMemo(
-    () => nextRecommendation(records, filters),
-    [records, filters],
+    () => nextRecommendation(records, filters, today(), route.routes),
+    [records, filters, route.routes],
   );
   const next = recommendation?.project;
   const recommendedSeason = next?.seasons.find(
@@ -310,25 +326,33 @@ export default function App() {
   const recommendedPhase = recommendedSeason?.phase ?? next?.phase;
   const completedSelection = useMemo(() => {
     if (list.length || !filters.hideWatched) return false;
-    const scope = selectWatchItems(records, {
-      ...filters,
-      hideWatched: false,
-      status: filters.status === "favorite" ? "favorite" : "all",
-    });
+    const scope = selectWatchItems(
+      records,
+      {
+        ...filters,
+        hideWatched: false,
+        status: filters.status === "favorite" ? "favorite" : "all",
+      },
+      today(),
+      false,
+      route.routes,
+    );
     return (
       scope.length > 0 &&
       scope.every((item) => itemWatched(item, records[item.project.id]))
     );
-  }, [records, filters, list.length]);
+  }, [records, filters, list.length, route.routes]);
   function random() {
     const candidates = list.filter(
       (item) =>
+        !itemDeferred(item, route.routes) &&
         !itemWatched(item, records[item.project.id]) &&
         item.project.section !== "future" &&
         (item.project.type !== "series" ||
           (item.season ? [item.season] : item.project.seasons).some((season) =>
             Array.from({ length: season.episodes }, (_, i) => i + 1).some(
               (e) =>
+                !seasonDeferred(route.routes[item.project.id], season.number) &&
                 available(item.project, season, e) &&
                 !records[item.project.id]?.episodes.includes(
                   episodeKey(season.number, e),
@@ -736,6 +760,7 @@ export default function App() {
                   >
                     {(
                       [
+                        ["route", "Наш маршрут"],
                         ["main", "Основная КВМ"],
                         ["all", "Всё Marvel"],
                         ["future", "Впереди"],
@@ -822,6 +847,16 @@ export default function App() {
                       />
                       <span>Оставлять без оценки</span>
                     </label>
+                    <label className="hide-watched-control">
+                      <input
+                        type="checkbox"
+                        checked={filters.hideDeferred !== false}
+                        onChange={(e) =>
+                          filter({ hideDeferred: e.target.checked })
+                        }
+                      />
+                      <span>Скрыть отложенное</span>
+                    </label>
                   </div>
                   <button
                     className="catalog-reset"
@@ -830,12 +865,15 @@ export default function App() {
                     Сбросить
                   </button>
                 </div>
+                <RouteFilterTools open={setRouteManager} />
                 <details className="catalog-more-filters">
                   <summary>
                     Ещё фильтры
                     {filters.status !== "all" ||
                     filters.phase !== "all" ||
-                    !["main", "all", "future"].includes(filters.section)
+                    !["route", "main", "all", "future"].includes(
+                      filters.section,
+                    )
                       ? " · есть выбранные"
                       : ""}
                   </summary>
@@ -851,6 +889,7 @@ export default function App() {
                           })
                         }
                       >
+                        <option value="route">Наш маршрут</option>
                         <option value="main">Основная КВМ</option>
                         <option value="all">Всё Marvel</option>
                         <option value="defenders">Сага Защитников</option>
@@ -921,12 +960,22 @@ export default function App() {
                   места находятся в конце с пометкой «Вне общей хронологии».
                 </p>
               )}
+              {tab === "home" ? (
+                <CurrentRouteProgress records={records} />
+              ) : (
+                <details className="route-progress-summary">
+                  <summary>Наш текущий маршрут</summary>
+                  <CurrentRouteProgress records={records} />
+                </details>
+              )}
               <div className="results-label">
                 <span>
                   Найдено: {list.length} <i>·</i>{" "}
                   {filters.section === "all"
                     ? "Все разделы"
-                    : sectionNames[filters.section]}
+                    : filters.section === "route"
+                      ? "Наш маршрут"
+                      : sectionNames[filters.section]}
                 </span>
                 <span>КАТАЛОГ · 08.11.2026</span>
               </div>
@@ -1450,6 +1499,15 @@ export default function App() {
           </button>
         ))}
       </nav>
+      <RouteToast />
+      {routeManager && (
+        <RouteManager
+          mode={routeManager}
+          close={() => setRouteManager(null)}
+          records={records}
+          onProject={openProject}
+        />
+      )}
       {selected && (
         <Detail
           p={selected}
@@ -1589,6 +1647,7 @@ function Card({
         >
           <Heart size={17} fill={r?.favorite ? "currentColor" : "none"} />
         </button>
+        <LaterButton project={p} season={season} />
         <span className="poster-type">
           {p.type === "series" ? (
             <Tv size={11} />
@@ -1629,6 +1688,7 @@ function Card({
         {pending && (
           <small className="card-pending">Ожидает подтверждения</small>
         )}
+        <LaterBadge project={p} season={season} />
         <p>{p.description}</p>
         {chronology && p.chronology === null && (
           <small className="muted">Вне общей хронологии</small>
@@ -1852,6 +1912,7 @@ function Detail({
             <Heart size={19} fill={r.favorite ? "currentColor" : "none"} />
           </button>
         </div>
+        <RouteProjectControls project={p} />
         {p.type === "series" && (
           <section className="episode-section">
             <div className="detail-section-heading">
@@ -1898,6 +1959,7 @@ function Detail({
                   </summary>
                   <div className="season-tools">
                     <span>Премьера: {dateLabel(s.date)}</span>
+                    <SeasonRouteButton project={p} season={s} />
                     <button
                       onClick={() => {
                         let episodes = r.episodes.filter(

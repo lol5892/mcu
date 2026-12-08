@@ -10,9 +10,18 @@ export const defaultFilters = (): Filters => ({
   sort: "release",
   hideWatched: false,
   keepWatchedUnrated: false,
+  hideDeferred: true,
 });
 const choices = {
-  section: ["main", "all", "defenders", "related", "animation", "future"],
+  section: [
+    "main",
+    "all",
+    "defenders",
+    "related",
+    "animation",
+    "future",
+    "route",
+  ],
   type: ["all", "film", "film-series", "series", "special"],
   status: ["all", "watched", "unwatched", "favorite"],
   phase: ["all", "1", "2", "3", "4", "5", "6"],
@@ -29,6 +38,7 @@ export function normalizeFilters(value: unknown): Filters {
       (result as unknown as Record<string, unknown>)[key] = v;
   }
   if (typeof input.query === "string") result.query = input.query.slice(0, 200);
+  result.hideDeferred = input.hideDeferred !== false;
   result.hideWatched = input.hideWatched === true;
   result.keepWatchedUnrated = input.keepWatchedUnrated === true;
   if (result.status === "watched") result.hideWatched = false;

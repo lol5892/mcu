@@ -1,3 +1,4 @@
+import { emptyRoute, withRouteBase } from "../route-state";
 import {
   createContext,
   useCallback,
@@ -65,6 +66,7 @@ export const useFamily = () => {
   return value;
 };
 const tables = {
+  routePreferences: "mv_route_preferences",
   family: "mv_families",
   watchRequests: "mv_watch_requests",
   members: "mv_members",
@@ -248,7 +250,10 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
         setError("");
       } catch (e) {
         const old = await cachedSnapshot(who.id);
-        if (identity.current?.id !== who.id || currentRevision !== revision.current)
+        if (
+          identity.current?.id !== who.id ||
+          currentRevision !== revision.current
+        )
           return;
         if (old && !state.current.cachedAt) {
           state.current = old;
@@ -280,20 +285,30 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       return;
     }
     const task = (async () => {
-      const afterCredits=new Set<string>();
+      const afterCredits = new Set<string>();
       try {
         while (navigator.onLine && identity.current?.id === who.id) {
           const op = nextSendable(await listOperations(who.id));
           if (!op) break;
-          if (retiredCommunication(op)) {await putOperation({...op,state:"failed",error:"Архивное действие: отправка отключена в версии 2.4"});continue;}
+          if (retiredCommunication(op)) {
+            await putOperation({
+              ...op,
+              state: "failed",
+              error: "Архивное действие: отправка отключена в версии 2.4",
+            });
+            continue;
+          }
 
-          const { error } = await supabase!.rpc("mv_apply", {
-            p_id: op.id,
-            p_kind: op.kind,
-            p_target: op.target,
-            p_payload: op.payload,
-            p_expected: op.expected,
-          });
+          const { error } = await supabase!.rpc(
+            op.kind === "route" ? "mv_route_apply" : "mv_apply",
+            {
+              p_id: op.id,
+              p_kind: op.kind,
+              p_target: op.target,
+              p_payload: op.payload,
+              p_expected: op.expected,
+            },
+          );
           // Invalidate reads captured before this response, even if the ACK
           // removes the operation before those reads inspect the local outbox.
           revision.current++;
@@ -325,13 +340,26 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
             continue;
           }
           await removeOperation(op.id);
-          if(op.kind==="entry"&&op.payload.watched===true||op.kind==="episode"&&op.payload.watched===true||op.kind==="watch_confirm") {const projectId=op.kind==="watch_confirm"?state.current.watchRequests.find(r=>r.id===op.target)?.project_id:op.target;if(projectId)afterCredits.add(projectId);}
-
+          if (
+            (op.kind === "entry" && op.payload.watched === true) ||
+            (op.kind === "episode" && op.payload.watched === true) ||
+            op.kind === "watch_confirm"
+          ) {
+            const projectId =
+              op.kind === "watch_confirm"
+                ? state.current.watchRequests.find((r) => r.id === op.target)
+                    ?.project_id
+                : op.target;
+            if (projectId) afterCredits.add(projectId);
+          }
         }
       } finally {
         setOperations(await listOperations(who.id));
         await refresh();
-        for(const id of afterCredits)window.dispatchEvent(new CustomEvent("mv-after-credits",{detail:id}));
+        for (const id of afterCredits)
+          window.dispatchEvent(
+            new CustomEvent("mv-after-credits", { detail: id }),
+          );
       }
     })();
     flushing.current = task;
@@ -434,7 +462,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       kind: string,
       target: string,
       payload: Record<string, unknown>,
-      expected = 0,
+      expected?: number,
     ) => {
       const who = identity.current;
       const f = state.current.members.find(
@@ -443,11 +471,27 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       if (!who || !f) throw Error("Сначала войдите в семейное пространство.");
       if (
         !navigator.onLine &&
-        !["entry", "episode", "rating", "message"].includes(kind) &&
+        !["entry", "episode", "rating", "message", "route"].includes(kind) &&
         !(kind === "letter" && payload.status === "draft")
       )
         throw Error("Для этого действия нужен интернет.");
-      const createdAt = new Date().toISOString();
+      const pendingBefore = await listOperations(who.id);
+      if (kind === "route" && expected === undefined) {
+        const row =
+          state.current.routePreferences.find((r) => r.project_id === target) ||
+          emptyRoute(target);
+        expected = row.version;
+        payload = withRouteBase(row, payload);
+      }
+      expected ??= 0;
+      const createdAt = new Date(
+        kind === "route"
+          ? Math.max(
+              Date.now(),
+              ...pendingBefore.map((o) => Date.parse(o.createdAt) + 1),
+            )
+          : Date.now(),
+      ).toISOString();
       if (
         state.current.family?.watch_confirmation &&
         ["entry", "episode"].includes(kind) &&
@@ -484,6 +528,21 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       setSnapshot(next);
       await cacheSnapshot(who.id, next);
       setOperations(await listOperations(who.id));
+      if (kind === "route") {
+        void flush()
+          .then(async () => {
+            // A route intent may arrive while another flush is finishing its read.
+            if (
+              navigator.onLine &&
+              (await listOperations(who.id)).some(
+                (o) => o.id === op.id && o.state === "queued",
+              )
+            )
+              await flush();
+          })
+          .catch((error) => setError(errorText(error)));
+        return;
+      }
       if (batching.current) return;
       await flush();
       if (
@@ -498,7 +557,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
       if (failed) throw Error(failed.error);
       if (
         after.some((o) => o.id === op.id) &&
-        !["entry", "episode", "rating", "message"].includes(kind) &&
+        !["entry", "episode", "rating", "message", "route"].includes(kind) &&
         !(kind === "letter" && payload.status === "draft")
       )
         throw Error(

@@ -1,3 +1,4 @@
+import { emptyRoute, patchRoute } from "../route-state";
 import { catalog, emptyEntry, watched, type Records } from "../model";
 import type { Snapshot, Operation, Role } from "./types";
 export function legacyProjection(s: Snapshot, user: string): Records {
@@ -33,6 +34,24 @@ export function applyOptimistic(s: Snapshot, op: Operation): Snapshot {
   const p = op.payload;
   const f = op.familyId;
   const u = op.userId;
+  if (op.kind === "route") {
+    const index = n.routePreferences.findIndex(
+      (r) => r.project_id === op.target && r.family_id === f,
+    );
+    const row = patchRoute(
+      index < 0 ? emptyRoute(op.target) : n.routePreferences[index],
+      p,
+    );
+    Object.assign(row, {
+      family_id: f,
+      updated_by: u,
+      updated_at: op.createdAt,
+      version: op.expected + 1,
+    });
+    if (index < 0) n.routePreferences.push(row);
+    else n.routePreferences[index] = row;
+    return n;
+  }
   const confirmation = Boolean(s.family?.watch_confirmation);
   if (
     confirmation &&

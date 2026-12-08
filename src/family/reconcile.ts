@@ -1,9 +1,24 @@
+import { emptyRoute, routePatchSatisfied } from "../route-state";
 import type { Operation, Snapshot } from "./types";
 
 // A duplicate effect can be acknowledged without writing anything. Never infer
 // success for unsupported actions, unknown fields, another user or another season.
 export function operationSatisfied(s: Snapshot, op: Operation): boolean {
   const p = op.payload;
+  if (op.kind === "route") {
+    if (
+      !s.members.some(
+        (m) => m.family_id === op.familyId && m.user_id === op.userId,
+      )
+    )
+      return false;
+    return routePatchSatisfied(
+      s.routePreferences.find(
+        (r) => r.project_id === op.target && r.family_id === op.familyId,
+      ) || emptyRoute(op.target),
+      p,
+    );
+  }
   let row: Record<string, unknown> | undefined;
   let allowed: string[];
   switch (op.kind) {
