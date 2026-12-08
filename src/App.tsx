@@ -343,22 +343,29 @@ export default function App() {
     );
   }, [records, filters, list.length, route.routes]);
   function random() {
+    const playableSeason = (item: WatchItem) =>
+      (item.season
+        ? [item.season]
+        : [...item.project.seasons].sort(
+            (a, b) => a.date.localeCompare(b.date) || a.number - b.number,
+          )
+      ).find(
+        (season) =>
+          !seasonDeferred(route.routes[item.project.id], season.number) &&
+          Array.from({ length: season.episodes }, (_, i) => i + 1).some(
+            (e) =>
+              available(item.project, season, e) &&
+              !records[item.project.id]?.episodes.includes(
+                episodeKey(season.number, e),
+              ),
+          ),
+      );
     const candidates = list.filter(
       (item) =>
         !itemDeferred(item, route.routes) &&
         !itemWatched(item, records[item.project.id]) &&
         item.project.section !== "future" &&
-        (item.project.type !== "series" ||
-          (item.season ? [item.season] : item.project.seasons).some((season) =>
-            Array.from({ length: season.episodes }, (_, i) => i + 1).some(
-              (e) =>
-                !seasonDeferred(route.routes[item.project.id], season.number) &&
-                available(item.project, season, e) &&
-                !records[item.project.id]?.episodes.includes(
-                  episodeKey(season.number, e),
-                ),
-            ),
-          )),
+        (item.project.type !== "series" || Boolean(playableSeason(item))),
     );
     if (!candidates.length) {
       setNotice(
@@ -367,7 +374,7 @@ export default function App() {
       return;
     }
     const item = candidates[Math.floor(Math.random() * candidates.length)];
-    openProject(item.project, item.season?.number);
+    openProject(item.project, playableSeason(item)?.number);
   }
   function exportData() {
     const blob = new Blob([JSON.stringify(backup(ref.current), null, 2)], {

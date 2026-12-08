@@ -261,3 +261,30 @@ test("later list ignores filters, reset preserves it and next recommendation alw
   await expect(page.locator(".hero")).not.toContainText("Невероятный Халк");
   await expect(page.locator(".hero")).toContainText("Железный человек 2");
 });
+
+test("random selection opens an eligible season even when the sort groups a series into one card", async ({
+  page,
+  context,
+}) => {
+  const b = prepare();
+  await b.connect(context);
+  await login(page);
+  await page.getByLabel("Поиск", { exact: true }).fill("Локи");
+  await card(page, "loki", 1).locator(".later-button").click();
+  await page.getByLabel("Скрыть отложенное", { exact: true }).uncheck();
+  await page.getByLabel("Сортировка", { exact: true }).selectOption("year");
+  await expect(page.locator(".project-card")).toHaveCount(1);
+  await page
+    .getByRole("navigation", { name: "Главная навигация" })
+    .getByRole("button", { name: "Главная", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Выбрать случайно", exact: true })
+    .click();
+  await expect(
+    page.locator('.detail details[data-season="2"]'),
+  ).toHaveAttribute("open", "");
+  await expect(
+    page.getByRole("button", { name: "Сезон 2, серия 1", exact: true }),
+  ).toBeInViewport();
+});
