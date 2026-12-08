@@ -1468,7 +1468,7 @@ export default function App() {
                 </section>
               </div>
               <p className="version-label">
-                НАШ MARVEL · ВЕРСИЯ 1.0 · СОЗДАНО ДЛЯ ДВОИХ
+                НАШ MARVEL · {APP_VERSION} · НАША ВСЕЛЕННАЯ, НАШИ ПРАВИЛА
               </p>
             </>
           )}
