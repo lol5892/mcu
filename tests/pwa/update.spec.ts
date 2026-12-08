@@ -53,7 +53,7 @@ test('failed or partial download leaves the working UI and retries a complete re
 });
 test('reopening after all pages close applies a waiting version using the same browser installation',async({page,context})=>{
  await opened(page);const before=await seed(page);await page.evaluate(()=>(window as any).block('session',true));await release(page,'v2');await check(page);
- await expect.poll(()=>page.evaluate(async()=>Boolean((await navigator.serviceWorker.ready).waiting))).toBe(true);await page.close();const next=await context.newPage();await next.goto('/mcu/');await expect(next.locator('h1')).toHaveText('v2');
+ await expect.poll(()=>page.evaluate(async()=>Boolean((await navigator.serviceWorker.ready).waiting))).toBe(true);await page.close();const next=await context.newPage();await next.goto('/mcu/',{waitUntil:'commit'});await expect(next.locator('h1')).toHaveText('v2');
  expect(await next.evaluate(()=>localStorage.getItem('sb-test-auth-token'))).toContain('test-session-sentinel');expect((await next.evaluate(async()=>(await navigator.serviceWorker.ready).scope))).toBe(before.scope);
 });
 test('a second tab with a draft vetoes activation, then both tabs adopt the new version',async({page,context})=>{
